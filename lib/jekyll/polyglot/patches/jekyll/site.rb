@@ -25,6 +25,7 @@ module Jekyll
     def fetch_languages
       @default_lang = config.fetch('default_lang', 'en')
       @languages = config.fetch('languages', ['en']).uniq
+      @document_url_regex = document_url_regex
       @keep_files += (@languages - [@default_lang])
       @active_lang = @default_lang
       @lang_vars = config.fetch('lang_vars', [])
@@ -160,7 +161,6 @@ module Jekyll
     # then this tries to derive from the path, if the lang_from_path is set.
     # otherwise it will assign the document to the default_lang
     def coordinate_documents(docs)
-      regex = document_url_regex
       approved = {}
       # Build set of valid languages (default + configured)
       valid_languages = ([@default_lang] + @languages).uniq
@@ -183,9 +183,8 @@ module Jekyll
 
         lang_exclusive = doc.data['lang-exclusive'] || []
 
-        url = doc.url.gsub(regex, '/')
+        url = doc.url.gsub(@document_url_regex, '/')
         page_id = doc.data['page_id'] || url
-        doc.data['permalink'] = url if doc.data['permalink'].to_s.empty? && !doc.data['lang'].to_s.empty?
         # Set rendered_lang to indicate what language this page is actually rendered in
         # This allows templates to detect fallback pages (rendered_lang != active_lang)
         doc.data['rendered_lang'] = lang
@@ -237,10 +236,10 @@ module Jekyll
       pageId = doc.data['page_id']
       if !pageId.nil? && !pageId.empty?
         docs_with_same_id = docs.select { |dd| dd.data['page_id'] == pageId }
-        docs_with_same_id.each do |dd|
-          if dd.data['permalink'] != doc.data['permalink']
-            computed_redirects << dd.data['permalink']
-          end
+        current = resolved_permalink(doc)
+        docs_with_same_id.each do |translation|
+          target = resolved_permalink(translation)
+          computed_redirects << target if target && target != current
         end
       end
 
@@ -288,15 +287,25 @@ module Jekyll
         doclang = explicit_lang || @default_lang
         next if explicit_lang && !valid_languages.include?(explicit_lang)
 
-        h[doclang] = d.data['permalink']
+        h[doclang] = resolved_permalink(d)
       end
     end
+
+    def resolved_permalink(doc)
+      permalink = doc.data['permalink']
+      return permalink unless permalink.to_s.empty?
+      return unless doc.respond_to?(:url)
+
+      url = doc.url
+      url.gsub(@document_url_regex, '/') unless url.to_s.empty?
+    end
+    private :resolved_permalink
 
     # Returns the doc's permalink with its own language prefix stripped, so it
     # can be matched against sibling docs that share the same un-prefixed
     # permalink. Returns nil when no usable permalink is present.
     def normalized_permalink_for_doc(doc)
-      permalink = doc.data['permalink'] || (doc.respond_to?(:url) ? doc.url : nil)
+      permalink = resolved_permalink(doc)
       return nil if permalink.to_s.empty?
 
       permalink = "/#{permalink}" unless permalink.start_with?('/')
