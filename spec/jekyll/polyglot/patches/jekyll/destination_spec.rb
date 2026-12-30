@@ -130,6 +130,16 @@ describe 'Localized build destinations (#323)' do
     expect(File.read(File.join(destination, 'de/link.html'))).to include('href="/de/public/info/"')
   end
 
+  context 'with a site URL' do
+    let(:options) { { 'url' => 'https://example.org' } }
+
+    it 'localizes absolute links that share the destination name' do
+      write_source('link.html', %(---\n---\n<a href="https://example.org/public/info/">Info</a>))
+      site.process
+      expect(File.read(File.join(destination, 'de/link.html'))).to include('href="https://example.org/de/public/info/"')
+    end
+  end
+
   describe 'temporary build state' do
     let(:options) { { 'exclude_from_localization' => ['shared/'] } }
 
@@ -164,14 +174,16 @@ describe 'Localized build destinations (#323)' do
       expect(site.config['exclude']).to eq(original)
     end
 
-    context 'when building outside the source' do
-      let(:directory) { '../public' }
-      let(:options) { {} }
+    ['../public', '../source-copy/public'].each do |path|
+      context "when building outside the source at #{path}" do
+        let(:directory) { path }
+        let(:options) { {} }
 
-      it 'does not add an exclusion' do
-        original = site.exclude.dup
-        allow(site).to receive(:process_orig) { expect(site.exclude).to eq(original) }
-        site.process_language('de')
+        it 'does not add an exclusion' do
+          original = site.exclude.dup
+          allow(site).to receive(:process_orig) { expect(site.exclude).to eq(original) }
+          site.process_language('de')
+        end
       end
     end
   end

@@ -109,12 +109,20 @@ module Jekyll
     def process_active_language
       old_dest = @dest
       old_exclude = @exclude
+      old_url_exclusions = @url_exclusions
       @file_langs = {}
-      @dest = "#{@dest}/#{@active_lang}"
-      @exclude += @exclude_from_localization
+      @dest = File.join(old_dest, @active_lang)
+      @url_exclusions = old_exclude + @exclude_from_localization
+      @exclude = @url_exclusions.dup
+      source_prefix = File.join(source, '')
+      if old_dest.start_with?(source_prefix)
+        @exclude |= ["#{old_dest.delete_prefix(source_prefix)}/"]
+      end
       process_orig
+    ensure
       @dest = old_dest
       @exclude = old_exclude
+      @url_exclusions = old_url_exclusions
     end
 
     def split_on_multiple_delimiters(string)
@@ -360,7 +368,7 @@ module Jekyll
     def relative_url_regex(disabled = false)
       regex = ''
       unless disabled
-        @exclude.each do |x|
+        (@url_exclusions || @exclude).each do |x|
           escaped_x = glob_to_regex(x)
           regex += "(?!#{escaped_x})"
         end
@@ -380,7 +388,7 @@ module Jekyll
     def absolute_url_regex(url, disabled = false)
       regex = ''
       unless disabled
-        @exclude.each do |x|
+        (@url_exclusions || @exclude).each do |x|
           escaped_x = glob_to_regex(x)
           regex += "(?!#{escaped_x})"
         end
