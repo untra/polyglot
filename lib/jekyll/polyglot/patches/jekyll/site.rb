@@ -112,6 +112,7 @@ module Jekyll
       @file_langs = {}
       @dest = "#{@dest}/#{@active_lang}"
       @exclude += @exclude_from_localization
+      @exclude |= ["#{old_dest.delete_prefix(@source)}/"] if old_dest.start_with?("#{@source}/")
       process_orig
       @dest = old_dest
       @exclude = old_exclude
